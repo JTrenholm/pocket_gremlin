@@ -78,10 +78,10 @@ const WOUND_PENALTIES: Record<WoundLevel, number> = {
 };
 
 const PRESET_GEMINI_MODELS = [
-  'gemini-3.5-flash',
-  'gemini-3.5-flash-lite',
-  'gemini-helium',
-  'gemini-4-hydrogen',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+  'gemini-2.5-pro',
 ];
 
 const TENSION_STYLES: Record<SceneTension, { label: string; badgeClass: string }> = {
@@ -158,7 +158,8 @@ export function CaseDrawer({
   // On-demand Chaos Gauntlet modal/inline report
   const [gauntletReport, setGauntletReport] = useState<GauntletReport | null>(null);
 
-  // Live Gemini model discovery state
+  // Live Gemini model discovery & BYOK key visibility state
+  const [showGeminiKey, setShowGeminiKey] = useState(false);
   const [liveModels, setLiveModels] = useState<string[]>([]);
   const [testingModels, setTestingModels] = useState(false);
   const [modelTestStatus, setModelTestStatus] = useState<{
@@ -174,6 +175,7 @@ export function CaseDrawer({
       setImportFeedback(null);
       setWorldMountFeedback(null);
       setCopiedNovel(false);
+      setShowGeminiKey(false);
     }
   }, [open, initialTab]);
 
@@ -236,7 +238,7 @@ export function CaseDrawer({
   const handleTestAndFetchModels = async () => {
     setTestingModels(true);
     setModelTestStatus(null);
-    const result = await listAvailableGeminiModels();
+    const result = await listAvailableGeminiModels(settings.geminiApiKey);
     setTestingModels(false);
 
     if (!result.ok) {
@@ -1223,13 +1225,62 @@ export function CaseDrawer({
                   })}
                 </div>
 
-                {/* Gemini Config */}
+                {/* Gemini Config (Direct Client-Side BYOK) */}
                 {settings.mode === 'gemini' && (
                   <div className="rounded-xl bg-[#1a1916] border border-[#2b2924] p-3.5 space-y-3">
                     <div className="space-y-2">
-                      <p className="text-[11px] text-[#9a9488] leading-relaxed">
-                        Gemini requests run automatically through the app server — no browser key required.
+                      <label
+                        htmlFor="gemini-api-key-input"
+                        className="block text-xs font-medium text-[#eae6dc]"
+                      >
+                        Gemini API Key
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          id="gemini-api-key-input"
+                          type={showGeminiKey ? 'text' : 'password'}
+                          autoComplete="off"
+                          spellCheck={false}
+                          value={settings.geminiApiKey}
+                          onChange={(e) => {
+                            onUpdateSettings({
+                              ...settings,
+                              geminiApiKey: e.target.value,
+                            });
+                            if (modelTestStatus) setModelTestStatus(null);
+                          }}
+                          placeholder="Paste Gemini API key (AIza...)"
+                          className="flex-1 min-w-0 min-h-[40px] rounded-lg bg-[#121210] border border-[#2d2b25] focus:border-[#d97706] focus:outline-none px-3 font-mono text-xs text-[#eae6dc] placeholder:text-[#68635a]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowGeminiKey((v) => !v)}
+                          aria-label={showGeminiKey ? 'Hide Gemini API key' : 'Show Gemini API key'}
+                          className="min-h-[40px] px-2.5 rounded-lg border border-[#34312b] hover:bg-[#25231e] text-[11px] font-medium text-[#cfc9bc] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                        >
+                          {showGeminiKey ? 'Hide' : 'Show'}
+                        </button>
+                        {settings.geminiApiKey.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onUpdateSettings({
+                                ...settings,
+                                geminiApiKey: '',
+                              });
+                              setModelTestStatus(null);
+                            }}
+                            aria-label="Clear Gemini API key"
+                            className="min-h-[40px] px-2.5 rounded-lg border border-[#34312b] hover:bg-[#241616] text-[11px] font-medium text-[#9a9488] hover:text-[#fca5a5] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[#8c8579] leading-snug">
+                        Stored only in this browser&apos;s localStorage — sent directly to Google&apos;s Gemini API.
                       </p>
+
                       <button
                         type="button"
                         disabled={testingModels}
@@ -1242,8 +1293,8 @@ export function CaseDrawer({
                         />
                         <span>
                           {testingModels
-                            ? 'Testing Server & Fetching Models...'
-                            : 'Test Connection & Fetch Live Models'}
+                            ? 'Testing Key & Fetching Models...'
+                            : 'Test Key & Fetch Live Models'}
                         </span>
                       </button>
                       {modelTestStatus && (

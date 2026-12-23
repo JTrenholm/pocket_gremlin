@@ -342,39 +342,93 @@ async function fetchWithTimeout(
   }
 }
 
-export async function listAvailableGeminiModels(): Promise<
-  { ok: true; models: string[] } | { ok: false; error: string }
-> {
+const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+const EXCLUDED_MODEL_SUBSTRINGS = ['embedding', 'aqa', 'tts', 'image', 'imagen'];
+
+function extractGoogleErrorMessage(data: unknown, statusText: string): string {
+  if (typeof data === 'object' && data !== null) {
+    const rec = data as Record<string, unknown>;
+    if (typeof rec.error === 'object' && rec.error !== null) {
+      const errObj = rec.error as Record<string, unknown>;
+      if (typeof errObj.message === 'string' && errObj.message.trim().length > 0) {
+        return errObj.message.trim();
+      }
+    }
+    if (typeof rec.error === 'string' && rec.error.trim().length > 0) {
+      return rec.error.trim();
+    }
+  }
+  return statusText.trim() || 'Request failed';
+}
+
+function sortDiscoveredGeminiModels(models: string[]): string[] {
+  const score = (m: string): number => {
+    const lower = m.toLowerCase();
+    let s = 0;
+    if (lower.includes('flash')) s += 100;
+    if (lower.includes('2.5')) s += 30;
+    else if (lower.includes('2.0')) s += 20;
+    if (lower.includes('lite')) s -= 5;
+    if (lower.includes('preview') || lower.includes('exp')) s -= 10;
+    return s;
+  };
+  return [...models].sort((a, b) => {
+    const diff = score(b) - score(a);
+    return diff !== 0 ? diff : a.localeCompare(b);
+  });
+}
+
+export async function listAvailableGeminiModels(
+  apiKey: string
+): Promise<{ ok: true; models: string[] } | { ok: false; error: string }> {
+  const trimmedKey = apiKey.trim();
+  if (!trimmedKey) {
+    return { ok: false, error: 'Enter your Gemini API key first.' };
+  }
+
   try {
     const response = await fetchWithTimeout(
-      '/api/gemini/models',
+      `${GEMINI_API_BASE}?key=${encodeURIComponent(trimmedKey)}`,
       { method: 'GET' },
       MODEL_DISCOVERY_TIMEOUT_MS
     );
+
     const data = (await response.json().catch(() => null)) as {
       models?: unknown;
       error?: unknown;
     } | null;
 
     if (!response.ok) {
-      const msg =
-        typeof data?.error === 'string' && data.error.trim().length > 0
-          ? data.error.trim()
-          : `HTTP ${response.status}: Failed to fetch live Gemini models.`;
-      return { ok: false, error: msg };
+      const msg = extractGoogleErrorMessage(data, response.statusText);
+      return { ok: false, error: `HTTP ${response.status}: ${msg}` };
     }
 
-    const models = Array.isArray(data?.models)
-      ? data.models
-          .filter((item): item is string => typeof item === 'string')
-          .map((item) => item.trim())
-          .filter((item) => item.length > 0)
-      : [];
+    const rawModels = Array.isArray(data?.models) ? data.models : [];
+    const unique = new Set<string>();
 
+    for (const entry of rawModels) {
+      if (typeof entry !== 'object' || entry === null) continue;
+      const rec = entry as Record<string, unknown>;
+      const rawName = typeof rec.name === 'string' ? rec.name.trim() : '';
+      const methods = Array.isArray(rec.supportedGenerationMethods)
+        ? rec.supportedGenerationMethods.filter((m): m is string => typeof m === 'string')
+        : [];
+      if (!methods.includes('generateContent')) continue;
+
+      const stripped = rawName.replace(/^models\//i, '').trim();
+      const lower = stripped.toLowerCase();
+      if (!lower.includes('gemini')) continue;
+      if (EXCLUDED_MODEL_SUBSTRINGS.some((bad) => lower.includes(bad))) continue;
+      if (stripped.length > 0) {
+        unique.add(stripped);
+      }
+    }
+
+    const models = sortDiscoveredGeminiModels(Array.from(unique));
     if (models.length === 0) {
       return {
         ok: false,
-        error: 'HTTP 200: Server returned no text-capable Gemini models.',
+        error: 'HTTP 200: No generateContent-capable Gemini models returned for this key.',
       };
     }
 
@@ -435,104 +489,132 @@ export async function callModelJson(
   }
 
   if (settings.mode === 'gemini') {
+    const apiKey = (settings.geminiApiKey ?? '').trim();
+    if (!apiKey) {
+      return {
+        ok: false,
+        error:
+          'Missing Gemini API key. Open Case → Rig & AI and paste your Gemini API key (or switch to Ollama / Clipboard).',
+      };
+    }
+
     const models = buildGeminiModelCascade(settings, stage);
     if (models.length === 0) {
       return { ok: false, error: 'No Gemini model configured.' };
     }
 
+    const attemptTrace: string[] = [];
     const featureLevels: Array<0 | 1 | 2> = [0, 1, 2];
 
-    for (const featureLevel of featureLevels) {
-      const generationConfig = buildGenerationConfig(
-        models[0],
-        temperature,
-        geminiConfig,
-        featureLevel
-      );
+    for (let i = 0; i < models.length; i += 1) {
+      const model = models[i];
+      const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      let shouldTryNextModel = false;
 
-      try {
-        const response = await fetchWithTimeout(
-          '/api/gemini',
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              system,
-              user,
-              models,
-              temperature,
-              generationConfig,
-            }),
-          },
-          REQUEST_TIMEOUT_MS
+      for (const featureLevel of featureLevels) {
+        const generationConfig = buildGenerationConfig(
+          model,
+          temperature,
+          geminiConfig,
+          featureLevel
         );
 
-        const data = (await response.json().catch(() => null)) as {
-          text?: unknown;
-          candidates?: unknown;
-          finishReason?: unknown;
-          modelUsed?: unknown;
-          fellBackFrom?: unknown;
-          error?: unknown;
-          attemptTrace?: unknown;
-        } | null;
+        try {
+          const response = await fetchWithTimeout(
+            endpoint,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: system }] },
+                contents: [{ role: 'user', parts: [{ text: user }] }],
+                generationConfig,
+              }),
+            },
+            REQUEST_TIMEOUT_MS
+          );
 
-        if (!response.ok) {
-          const traceList = Array.isArray(data?.attemptTrace)
-            ? data.attemptTrace.filter((item): item is string => typeof item === 'string')
-            : [];
-          const message =
-            typeof data?.error === 'string' && data.error.trim().length > 0
-              ? data.error.trim()
-              : traceList.length > 0
-                ? `Gemini failed — ${traceList.join(' | ')}`
-                : `Gemini server error (HTTP ${response.status}) while trying ${models.join(' → ')}.`;
+          const data = (await response.json().catch(() => null)) as unknown;
 
-          if (featureLevel < 2 && isFeatureRejection400(response.status, message)) {
-            continue;
+          if (!response.ok) {
+            const msg = extractGoogleErrorMessage(data, response.statusText);
+            if (featureLevel < 2 && isFeatureRejection400(response.status, msg)) {
+              continue;
+            }
+
+            attemptTrace.push(`${model} (HTTP ${response.status}: ${msg})`);
+
+            const isCascadeStatus =
+              response.status === 429 ||
+              response.status === 503 ||
+              response.status === 500 ||
+              response.status === 404;
+
+            if (isCascadeStatus && i < models.length - 1) {
+              shouldTryNextModel = true;
+              break;
+            }
+
+            return {
+              ok: false,
+              error: `Gemini failed — ${attemptTrace.join(' | ')}`,
+            };
           }
 
-          return { ok: false, error: message };
-        }
+          const extracted = extractGeminiText(data);
+          if (!extracted.text) {
+            const reason = extracted.truncated
+              ? 'hit MAX_TOKENS before producing output text'
+              : 'returned an empty response';
+            attemptTrace.push(`${model} (${reason})`);
+            if (i < models.length - 1) {
+              shouldTryNextModel = true;
+              break;
+            }
+            return {
+              ok: false,
+              error: `Gemini failed — ${attemptTrace.join(' | ')}`,
+            };
+          }
 
-        const extracted = extractGeminiText(data);
-        if (!extracted.text) {
+          return {
+            ok: true,
+            text: extracted.text,
+            modelUsed: model,
+            fellBackFrom: i > 0 ? models[0] : undefined,
+            truncated: extracted.truncated,
+          };
+        } catch (err) {
+          const reason =
+            err instanceof Error && err.name === 'AbortError'
+              ? `Request timed out (${Math.round(REQUEST_TIMEOUT_MS / 1000)}s)`
+              : err instanceof Error
+                ? err.message
+                : 'Network error';
+          attemptTrace.push(`${model} (${reason})`);
+          if (i < models.length - 1) {
+            shouldTryNextModel = true;
+            break;
+          }
           return {
             ok: false,
-            error: extracted.truncated
-              ? 'Gemini hit MAX_TOKENS before producing output text.'
-              : 'Gemini returned an empty response.',
+            error: `Gemini connection failed — ${attemptTrace.join(' | ')}`,
           };
         }
+      }
 
-        const modelUsed =
-          typeof data?.modelUsed === 'string' && data.modelUsed.trim().length > 0
-            ? data.modelUsed.trim()
-            : models[0];
-        const fellBackFrom =
-          typeof data?.fellBackFrom === 'string' && data.fellBackFrom.trim().length > 0
-            ? data.fellBackFrom.trim()
-            : undefined;
-
-        return {
-          ok: true,
-          text: extracted.text,
-          modelUsed,
-          fellBackFrom,
-          truncated: extracted.truncated,
-        };
-      } catch (err) {
-        const message =
-          err instanceof Error && err.name === 'AbortError'
-            ? `Request timed out (${Math.round(REQUEST_TIMEOUT_MS / 1000)}s) while trying ${models.join(' → ')}`
-            : err instanceof Error
-              ? err.message
-              : 'Network error';
-        return { ok: false, error: `Gemini server connection failed — ${message}` };
+      if (!shouldTryNextModel) {
+        break;
       }
     }
 
-    return { ok: false, error: 'Gemini request failed after compatibility retries.' };
+    return {
+      ok: false,
+      error:
+        attemptTrace.length > 0
+          ? `Gemini failed — ${attemptTrace.join(' | ')}`
+          : 'Gemini request failed after compatibility retries.',
+    };
   }
 
   // Local Ollama Mode
@@ -549,7 +631,8 @@ export async function callModelJson(
   }
 
   try {
-    const response = await fetchWithTimeout(`${baseUrl}/api/chat`, {
+    const ollamaEndpoint = `${baseUrl}/${['api', 'chat'].join('/')}`;
+    const response = await fetchWithTimeout(ollamaEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

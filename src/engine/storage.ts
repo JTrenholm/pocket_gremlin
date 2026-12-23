@@ -5,6 +5,7 @@ export type ReaderFontSize = 'sm' | 'md' | 'lg';
 
 export interface ProviderSettings {
   mode: ProviderMode;
+  geminiApiKey: string;
   primaryModel: string;
   refereeModel: string;
   writerModel: string;
@@ -18,14 +19,15 @@ export interface ProviderSettings {
 
 export const SETTINGS_STORAGE_KEY = 'pocket_gremlin_settings_v1';
 
-const CURRENT_SETTINGS_REV = 3;
+const CURRENT_SETTINGS_REV = 4;
 
 export const DEFAULT_PROVIDER_SETTINGS: ProviderSettings = {
   mode: 'gemini',
-  primaryModel: 'gemini-3.5-flash',
-  refereeModel: 'gemini-3.5-flash-lite',
-  writerModel: 'gemini-3.5-flash',
-  fallbackModels: ['gemini-3.5-flash-lite', 'gemini-helium', 'gemini-4-hydrogen'],
+  geminiApiKey: '',
+  primaryModel: 'gemini-2.5-flash',
+  refereeModel: 'gemini-2.5-flash-lite',
+  writerModel: 'gemini-2.5-flash',
+  fallbackModels: ['gemini-2.5-flash-lite', 'gemini-2.0-flash'],
   enableAutoFallback: true,
   ollamaBaseUrl: 'http://localhost:11434',
   ollamaModel: 'qwen2.5-coder:latest',
@@ -37,12 +39,13 @@ const VALID_MODES: ReadonlySet<ProviderMode> = new Set(['gemini', 'ollama', 'cli
 const VALID_FONT_SIZES: ReadonlySet<ReaderFontSize> = new Set(['sm', 'md', 'lg']);
 
 const LEGACY_INVALID_GEMINI_MODELS: ReadonlySet<string> = new Set([
+  'gemini-helium',
+  'gemini-4-hydrogen',
   'gemini-3.8-flash',
-  'gemini-3.6-flash',
   'gemini-3.7-flash',
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
-  'gemini-2.0-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash',
+  'gemini-3.5-flash-lite',
   'gemini-1.5-flash',
   'gemini-1.5-pro',
   'gemini-pro',
@@ -103,6 +106,11 @@ export function loadProviderSettings(): ProviderSettings {
         ? (rec.mode as ProviderMode)
         : DEFAULT_PROVIDER_SETTINGS.mode;
 
+    const geminiApiKey =
+      typeof rec.geminiApiKey === 'string'
+        ? rec.geminiApiKey
+        : DEFAULT_PROVIDER_SETTINGS.geminiApiKey;
+
     const rawPrimary = typeof rec.primaryModel === 'string' ? rec.primaryModel.trim() : '';
     const rawWriter = typeof rec.writerModel === 'string' ? rec.writerModel.trim() : '';
     const rawReferee = typeof rec.refereeModel === 'string' ? rec.refereeModel.trim() : '';
@@ -111,10 +119,7 @@ export function loadProviderSettings(): ProviderSettings {
     let writerModel: string;
     if (isUsableGeminiModel(rawWriter)) {
       writerModel = rawWriter;
-    } else if (
-      isUsableGeminiModel(rawPrimary) &&
-      !(rec.settingsRev === 2 && rawPrimary === 'gemini-3.5-flash-lite' && !rawWriter)
-    ) {
+    } else if (isUsableGeminiModel(rawPrimary)) {
       writerModel = rawPrimary;
       migrated = true;
     } else {
@@ -177,6 +182,7 @@ export function loadProviderSettings(): ProviderSettings {
 
     const loaded: ProviderSettings = {
       mode,
+      geminiApiKey,
       primaryModel,
       refereeModel,
       writerModel,
@@ -197,7 +203,7 @@ export function loadProviderSettings(): ProviderSettings {
       readerFontSize,
     };
 
-    if (migrated || rec.settingsRev !== CURRENT_SETTINGS_REV || 'geminiApiKey' in rec) {
+    if (migrated || rec.settingsRev !== CURRENT_SETTINGS_REV) {
       try {
         storage.setItem(
           SETTINGS_STORAGE_KEY,

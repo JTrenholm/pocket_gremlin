@@ -152,6 +152,7 @@ export default function App() {
 
   // First-run setup form state
   const [callsign, setCallsign] = useState('Vex');
+  const [showSetupGeminiKey, setShowSetupGeminiKey] = useState(false);
 
   // Solo Fate Oracle modal & fallback RNG state (used if no campaign exists yet)
   const [oracleOpen, setOracleOpen] = useState(false);
@@ -870,10 +871,57 @@ export default function App() {
               </div>
 
               {settings.mode === 'gemini' && (
-                <p className="text-xs text-[#9a9488] leading-relaxed">
-                  Powered by server-side Gemini ({settings.writerModel} /{' '}
-                  {settings.refereeModel}) — ready to play right away.
-                </p>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="setup-gemini-api-key"
+                    className="block text-[11px] font-medium text-[#cfc9bc]"
+                  >
+                    Gemini API Key
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      id="setup-gemini-api-key"
+                      type={showSetupGeminiKey ? 'text' : 'password'}
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={settings.geminiApiKey}
+                      onChange={(e) =>
+                        handleUpdateSettings({
+                          ...settings,
+                          geminiApiKey: e.target.value,
+                        })
+                      }
+                      placeholder="Paste Gemini API key (AIza...)"
+                      className="flex-1 min-w-0 min-h-[42px] rounded-lg bg-[#121210] border border-[#2d2b25] focus:border-[#d97706] focus:outline-none px-3 font-mono text-xs text-[#eae6dc] placeholder:text-[#68635a]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSetupGeminiKey((v) => !v)}
+                      aria-label={showSetupGeminiKey ? 'Hide Gemini API key' : 'Show Gemini API key'}
+                      className="min-h-[42px] px-2.5 rounded-lg border border-[#2d2b25] hover:bg-[#24221d] text-[11px] font-medium text-[#cfc9bc] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                    >
+                      {showSetupGeminiKey ? 'Hide' : 'Show'}
+                    </button>
+                    {settings.geminiApiKey.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateSettings({
+                            ...settings,
+                            geminiApiKey: '',
+                          })
+                        }
+                        aria-label="Clear Gemini API key"
+                        className="min-h-[42px] px-2.5 rounded-lg border border-[#2d2b25] hover:bg-[#241616] text-[11px] font-medium text-[#9a9488] hover:text-[#fca5a5] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-[#8c8579] leading-snug">
+                    Stored only in this browser&apos;s localStorage — sent directly to Google&apos;s Gemini API.
+                  </p>
+                </div>
               )}
 
               {settings.mode === 'ollama' && (
