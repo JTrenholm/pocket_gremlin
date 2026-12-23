@@ -1,19 +1,26 @@
-const CACHE_NAME = 'pocket-gremlin-v2';
+const CACHE_NAME = 'pocket-gremlin-v3';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) =>
-        Promise.allSettled(PRECACHE_URLS.map((url) => cache.add(url)))
-      )
-      .then(() => self.skipWaiting())
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      for (const url of PRECACHE_URLS) {
+        try {
+          await cache.add(url);
+        } catch {
+          // Skip individual precache failures so install never blocks
+        }
+      }
+      await self.skipWaiting();
+    })()
   );
 });
 
@@ -49,33 +56,50 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
+      (async () => {
+        try {
+          const res = await fetch(req);
           if (res && res.ok && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+            const cache = await caches.open(CACHE_NAME);
+            cache.put(req, res.clone()).catch(() => {});
           }
           return res;
-        })
-        .catch(() =>
-          caches
-            .match(req)
-            .then((hit) => hit || caches.match('./index.html') || caches.match('./'))
-        )
+        } catch {
+          const cached =
+            (await caches.match(req)) ||
+            (await caches.match('./index.html')) ||
+            (await caches.match('./'));
+          if (cached) return cached;
+          throw new Error('Offline and no cached shell available.');
+        }
+      })()
     );
     return;
   }
 
   event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-        }
-        return res;
-      });
-    })
+    (async () => {
+      const cached = await caches.match(req);
+      if (cached) {
+        event.waitUntil(
+          fetch(req)
+            .then(async (res) => {
+              if (res && res.ok && res.type === 'basic') {
+                const cache = await caches.open(CACHE_NAME);
+                await cache.put(req, res.clone());
+              }
+            })
+            .catch(() => {})
+        );
+        return cached;
+      }
+
+      const res = await fetch(req);
+      if (res && res.ok && res.type === 'basic') {
+        const cache = await caches.open(CACHE_NAME);
+        cache.put(req, res.clone()).catch(() => {});
+      }
+      return res;
+    })()
   );
 });

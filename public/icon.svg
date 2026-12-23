@@ -1,45 +1,46 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 16 16" shape-rendering="crispEdges">
-  <!-- Background & subtle inner frame with generous maskable safe zone -->
+  <!-- Dark charcoal paperback background & subtle rim with maskable safe zone -->
   <rect width="16" height="16" fill="#131210" />
-  <rect x="1" y="1" width="14" height="1" fill="#2b2924" />
-  <rect x="1" y="14" width="14" height="1" fill="#2b2924" />
-  <rect x="1" y="1" width="1" height="14" fill="#2b2924" />
-  <rect x="14" y="1" width="1" height="14" fill="#2b2924" />
+  <rect x="1" y="1" width="14" height="1" fill="#24221e" />
+  <rect x="1" y="14" width="14" height="1" fill="#24221e" />
+  <rect x="1" y="1" width="1" height="14" fill="#24221e" />
+  <rect x="14" y="1" width="1" height="14" fill="#24221e" />
 
   <!-- Dark knit beanie -->
-  <rect x="6" y="2" width="4" height="1" fill="#2e2c27" />
-  <rect x="5" y="3" width="6" height="1" fill="#2e2c27" />
-  <rect x="4" y="4" width="8" height="1" fill="#1f1e1b" />
+  <rect x="6" y="2" width="4" height="1" fill="#33302a" />
+  <rect x="5" y="3" width="6" height="1" fill="#33302a" />
+  <rect x="4" y="4" width="8" height="1" fill="#24221e" />
 
-  <!-- Sage-green ears & head -->
-  <rect x="2" y="6" width="2" height="1" fill="#4ade80" />
-  <rect x="3" y="7" width="1" height="1" fill="#22c55e" />
-  <rect x="12" y="6" width="2" height="1" fill="#4ade80" />
-  <rect x="12" y="7" width="1" height="1" fill="#22c55e" />
+  <!-- Gremlin ears & face -->
   <rect x="4" y="5" width="8" height="5" fill="#4ade80" />
+  <rect x="2" y="6" width="2" height="1" fill="#4ade80" />
+  <rect x="12" y="6" width="2" height="1" fill="#4ade80" />
+  <rect x="3" y="7" width="1" height="1" fill="#22c55e" />
+  <rect x="12" y="7" width="1" height="1" fill="#22c55e" />
   <rect x="5" y="10" width="6" height="1" fill="#22c55e" />
 
-  <!-- Black domino mask -->
+  <!-- Black bandit domino mask -->
   <rect x="4" y="6" width="8" height="2" fill="#090908" />
   <rect x="7" y="7" width="2" height="1" fill="#4ade80" />
 
-  <!-- Amber-gold eyes with glint -->
+  <!-- Sharp amber eyes with glint -->
   <rect x="5" y="6" width="1" height="1" fill="#eae6dc" />
   <rect x="6" y="6" width="1" height="1" fill="#f59e0b" />
   <rect x="9" y="6" width="1" height="1" fill="#eae6dc" />
   <rect x="10" y="6" width="1" height="1" fill="#f59e0b" />
 
-  <!-- Toothy grin -->
+  <!-- Cheeky toothy grin -->
   <rect x="5" y="9" width="6" height="1" fill="#090908" />
   <rect x="6" y="9" width="1" height="1" fill="#eae6dc" />
   <rect x="9" y="9" width="1" height="1" fill="#eae6dc" />
 
-  <!-- Collar / shoulders -->
-  <rect x="4" y="11" width="6" height="2" fill="#1f1e1b" />
-  <rect x="5" y="11" width="4" height="1" fill="#2e2c27" />
+  <!-- Shoulders & collar -->
+  <rect x="4" y="11" width="6" height="3" fill="#24221e" />
+  <rect x="5" y="11" width="4" height="1" fill="#33302a" />
 
-  <!-- Tiny amber loot-sack glint at lower right corner -->
-  <rect x="11" y="10" width="1" height="1" fill="#f59e0b" />
-  <rect x="10" y="11" width="3" height="2" fill="#d97706" />
-  <rect x="11" y="11" width="1" height="1" fill="#f59e0b" />
+  <!-- Amber loot glint / corner accent -->
+  <rect x="12" y="10" width="1" height="1" fill="#f59e0b" />
+  <rect x="11" y="11" width="3" height="2" fill="#d97706" />
+  <rect x="12" y="11" width="1" height="1" fill="#f59e0b" />
+  <rect x="11" y="13" width="2" height="1" fill="#d97706" />
 </svg>

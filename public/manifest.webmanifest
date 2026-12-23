@@ -1,7 +1,8 @@
 {
+  "id": "./",
   "name": "Pocket Gremlin",
-  "short_name": "Gremlin",
-  "description": "Offline-capable solo paperback RPG with a deterministic rules engine, 3D percentile dice, swappable world cartridges, and a Solo Fate Oracle.",
+  "short_name": "Pocket Gremlin",
+  "description": "Offline-first solo paperback RPG with split-brain state locks and 3D dice.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -9,11 +10,9 @@
   "background_color": "#131210",
   "theme_color": "#131210",
   "icons": [
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }
