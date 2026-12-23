@@ -54,7 +54,7 @@ export const CALDERA_BAY_CARTRIDGE: WorldCartridge = {
       talk: 10,
     },
   },
-  startingLocation: 'Rain-Slicked Alley Behind Vesper Pawn — Lowertown',
+  startingLocation: 'Harbor Line Diner — Back Corner Booth, Lowertown',
   startingDirty: 180,
   startingClean: 240,
   startingItems: [
@@ -81,10 +81,10 @@ export const CALDERA_BAY_CARTRIDGE: WorldCartridge = {
     },
   ],
   openingProse:
-    'Cold harbor rain drums against the corrugated awning behind Vesper Pawn, pooling black oil around your boots. Your burner phone buzzes once against your ribs. You thumb it open under the sodium streetlamp: a clipped text from Marlo Vance with a midnight customs impound slip for Pier 7—unmarked electronics slated for federal transfer by dawn, worth four grand on the back docks.\n\nBefore you can pocket the clamshell, twin headlights sweep the brick corner half a block south. A rusted navy sedan idles near the curb, windshield wipers ticking slow. You recognize the busted fog lamp from Rico Delgado’s crew. Steam curls off the wet asphalt while the passenger door clicks unlatched, and the pawnshop’s steel back door stands six paces to your left.',
+    'Vinyl squeaks under your elbows in the back booth of the Harbor Line Diner. Across from you, Marlo Vance taps a folded yellow customs slip against the salt shaker.\n\n"Pier 7 impound," he says, keeping his voice under the hum of the milkshake mixer. "Unmarked crates from a busted freighter, clearing to the feds at dawn. Four grand if you pull them before the truck rolls, and my cut is a quarter. You owe Rico eight hundred by sunrise, so spare me the speech."\n\nBefore you can ask about the night clerk, the brass bell over the front door chimes forty feet away. Danny Solis—one of Rico\'s runners—steps up to the takeout counter with his back half-turned, fishing crumpled bills from his jacket while the kitchen swinging door sits ten feet to your right.',
   openingHook:
-    "A heavy boot steps out of the sedan's passenger door half a block south as a flashlight beam sweeps through the rain toward the alley mouth.",
-  startingClockMinutes: 14,
+    'Marlo slides the customs slip halfway across the scratched laminate and raises an eyebrow toward the front counter. "You want the paper, or you want the back door?"',
+  startingClockMinutes: 18,
   startingTension: 'tense',
   initialNpcs: [
     {
@@ -95,7 +95,7 @@ export const CALDERA_BAY_CARTRIDGE: WorldCartridge = {
       fears: 'Precinct 4 tracing his burner routing back to his Drydock diner office.',
       leverage: 'Controls the only buyer willing to move serialized marine electronics before sunrise.',
       disposition: 'neutral',
-      lastSeen: 'Vesper Pawn — Lowertown',
+      lastSeen: 'Harbor Line Diner — Lowertown',
     },
     {
       id: 'npc_rico_delgado',
@@ -169,33 +169,39 @@ export const CALDERA_BAY_CARTRIDGE: WorldCartridge = {
   ],
   initialSceneActors: [
     {
-      name: "Rico's Wheelman",
-      position: 'Behind the wheel of the idling navy sedan half a block south',
-      doing: 'Keeping the engine running and watching the alley mouth in the mirrors',
-      motive: 'Ready to cut off your exit or pull away fast if cops show',
+      name: 'Marlo Vance',
+      position: 'Seated directly across from you in the back corner booth',
+      doing: 'Resting two fingers on the Pier 7 customs slip and watching your reaction',
+      motive: 'Wants his 25% cut of the Pier 7 haul without getting his own hands dirty',
     },
     {
-      name: "Rico's Enforcer",
-      position: "Stepping out of the sedan's passenger door half a block south",
-      doing: 'Sweeping a heavy flashlight beam into the rain toward the alley',
-      motive: 'Looking for you to collect on your overdue Lowertown debt',
+      name: "Danny Solis (Rico's Runner)",
+      position: 'Standing at the front takeout counter 40 feet away, facing the register',
+      doing: 'Paying for a brown-paper food bag; has not looked toward the back booths yet',
+      motive: "Picking up late-night food for Rico's crew, though he will call Rico immediately if he spots you",
+    },
+    {
+      name: 'Nora (Night-Shift Waitress)',
+      position: 'Behind the service counter 35 feet away',
+      doing: "Ringing up Danny's order beside a fresh glass coffee pot",
+      motive: 'Wants a quiet graveyard shift with zero trouble in her diner',
     },
   ],
   initialLandmarks: [
     {
-      name: 'Vesper Pawn Steel Back Door',
-      distance: '6 paces left',
-      state: 'Bolted shut; Elena Cho works inside after hours',
+      name: 'Back Corner Vinyl Booth',
+      distance: 'Right in front of you',
+      state: "Two lukewarm mugs, your burner phone, and Marlo's folded Pier 7 slip",
     },
     {
-      name: 'Rusted Navy Sedan',
-      distance: 'Half a block south at the curb',
-      state: 'Engine idling, busted fog lamp, passenger door ajar',
+      name: 'Kitchen Swinging Door',
+      distance: '10 feet to your right',
+      state: 'Unlocked aluminum door leading past the dish pit to a rear gravel alley',
     },
     {
-      name: 'Alley Dumpster & Grease Trap',
-      distance: '3 paces ahead along brickwork',
-      state: 'Wet cover shielding the alley wall',
+      name: 'Front Glass Door & Takeout Counter',
+      distance: '40 feet ahead',
+      state: 'Brass bell above the frame; Danny Solis stands at the register with his back half-turned',
     },
   ],
 };
