@@ -48,8 +48,8 @@ interface GeminiCallConfig {
   timeoutMs?: number;
 }
 
-const ADJUDICATOR_TIMEOUT_MS = 12000;
-const NARRATOR_TIMEOUT_MS = 22000;
+const ADJUDICATOR_TIMEOUT_MS = 20000;
+const NARRATOR_TIMEOUT_MS = 35000;
 const OLLAMA_TIMEOUT_MS = 55000;
 const MODEL_DISCOVERY_TIMEOUT_MS = 15000;
 
@@ -284,20 +284,11 @@ export function extractGeminiText(data: unknown): { text: string; truncated: boo
 function isFeatureRejection400(status: number, message: string): boolean {
   if (status !== 400) return false;
   const lower = message.toLowerCase();
-  return (
-    lower.includes('thinking') ||
-    lower.includes('budget') ||
-    lower.includes('propertyordering') ||
-    lower.includes('response_schema') ||
-    lower.includes('responseschema') ||
-    lower.includes('unknown name')
-  );
+  return !lower.includes('api key') && !lower.includes('api_key');
 }
 
 function buildGenerationConfig(
-  model: string,
   temperature: number,
-  stage: ModelStage,
   config: GeminiCallConfig | undefined,
   featureLevel: 0 | 1 | 2
 ): Record<string, unknown> {
@@ -310,22 +301,12 @@ function buildGenerationConfig(
     genConfig.maxOutputTokens = config.maxOutputTokens;
   }
 
-  // Level 0: full responseSchema (with propertyOrdering) + speed-capped thinkingConfig on Flash models
-  // Level 1: strip thinkingConfig and propertyOrdering
-  // Level 2: strip responseSchema entirely (keep responseMimeType: 'application/json')
+  // Level 0: full responseSchema (with propertyOrdering)
+  // Level 1: strip propertyOrdering from responseSchema
+  // Level 2: drop responseSchema completely (keep responseMimeType: 'application/json')
   if (featureLevel === 0) {
     if (config?.responseSchema) {
       genConfig.responseSchema = config.responseSchema;
-    }
-    const lowerModel = model.toLowerCase();
-    if (lowerModel.includes('flash')) {
-      const budget =
-        stage === 'adjudicator'
-          ? 0
-          : lowerModel.includes('lite')
-            ? 0
-            : 512;
-      genConfig.thinkingConfig = { thinkingBudget: budget };
     }
   } else if (featureLevel === 1) {
     if (config?.responseSchema) {
@@ -522,9 +503,7 @@ export async function callModelJson(
 
       for (const featureLevel of featureLevels) {
         const generationConfig = buildGenerationConfig(
-          model,
           temperature,
-          stage,
           geminiConfig,
           featureLevel
         );
