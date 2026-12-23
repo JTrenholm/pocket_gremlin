@@ -56,7 +56,7 @@ export interface CaseDrawerProps {
   onMountCartridgeJson: (
     rawJson: string
   ) => { ok: true; cartridge: WorldCartridge } | { ok: false; errors: string[] };
-  onRemoveCartridge: (id: string) => void;
+  onDeleteCustomCartridge: (id: string) => void;
   onWashCash: () => void;
   onHeal: () => void;
   onUpdateCanonFacts: (facts: string[]) => void;
@@ -119,7 +119,7 @@ export function CaseDrawer({
   onOpenOracle,
   onSelectCartridge,
   onMountCartridgeJson,
-  onRemoveCartridge,
+  onDeleteCustomCartridge,
   onWashCash,
   onHeal,
   onUpdateCanonFacts,
@@ -135,6 +135,7 @@ export function CaseDrawer({
   const [activeTab, setActiveTab] = useState<CaseDrawerTab>(initialTab);
   const [confirmUndo, setConfirmUndo] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmDeleteWorldId, setConfirmDeleteWorldId] = useState<string | null>(null);
 
   // Story Canon editing state
   const [newFact, setNewFact] = useState('');
@@ -172,12 +173,21 @@ export function CaseDrawer({
       setActiveTab(initialTab);
       setConfirmUndo(false);
       setConfirmReset(false);
+      setConfirmDeleteWorldId(null);
       setImportFeedback(null);
       setWorldMountFeedback(null);
       setCopiedNovel(false);
       setShowGeminiKey(false);
     }
   }, [open, initialTab]);
+
+  useEffect(() => {
+    if (!confirmDeleteWorldId) return;
+    const timer = window.setTimeout(() => {
+      setConfirmDeleteWorldId(null);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmDeleteWorldId]);
 
   useEffect(() => {
     if (!open) return;
@@ -474,7 +484,10 @@ export function CaseDrawer({
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setConfirmDeleteWorldId(null);
+                }}
                 className={`min-h-[40px] rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                   selected
                     ? 'bg-[#25231e] text-[#eae6dc]'
@@ -1072,6 +1085,7 @@ export function CaseDrawer({
                     const isActive = world.id === cartridge.id;
                     const builtIn = isBuiltInCartridge(world.id);
                     const hasSave = isActive || loadCampaign(world.id) !== null;
+                    const isConfirmingDelete = confirmDeleteWorldId === world.id;
                     return (
                       <li
                         key={world.id}
@@ -1092,6 +1106,11 @@ export function CaseDrawer({
                                   Active
                                 </span>
                               )}
+                              {builtIn && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#25231e] border border-[#322f28] text-[#8c8579] font-mono text-[10px]">
+                                  Built-in
+                                </span>
+                              )}
                             </div>
                             <p className="text-[11px] text-[#9a9488] truncate">
                               {world.genreTag} · v{world.version}
@@ -1106,27 +1125,49 @@ export function CaseDrawer({
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          {!isActive && (
-                            <button
-                              type="button"
-                              onClick={() => onSelectCartridge(world.id)}
-                              className="flex-1 min-h-[36px] px-2.5 rounded-lg bg-[#25231e] hover:bg-[#302d26] text-xs font-medium text-[#eae6dc] transition-colors cursor-pointer"
-                            >
-                              Switch World
-                            </button>
-                          )}
-                          {!builtIn && (
-                            <button
-                              type="button"
-                              onClick={() => onRemoveCartridge(world.id)}
-                              className="min-h-[36px] px-2.5 rounded-lg border border-[#ef4444]/35 hover:bg-[#241616] text-xs text-[#ef4444] flex items-center gap-1 transition-colors cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Remove</span>
-                            </button>
-                          )}
-                        </div>
+                        {(!isActive || !builtIn) && (
+                          <div className="flex items-center gap-2">
+                            {!isActive && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmDeleteWorldId(null);
+                                  onSelectCartridge(world.id);
+                                }}
+                                className="flex-1 min-h-[36px] px-2.5 rounded-lg bg-[#25231e] hover:bg-[#302d26] text-xs font-medium text-[#eae6dc] transition-colors cursor-pointer"
+                              >
+                                Switch World
+                              </button>
+                            )}
+                            {!builtIn && (
+                              <button
+                                type="button"
+                                aria-label={
+                                  isConfirmingDelete
+                                    ? `Confirm delete ${world.title}`
+                                    : `Delete ${world.title}`
+                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (isConfirmingDelete) {
+                                    setConfirmDeleteWorldId(null);
+                                    onDeleteCustomCartridge(world.id);
+                                  } else {
+                                    setConfirmDeleteWorldId(world.id);
+                                  }
+                                }}
+                                className={`min-h-[36px] px-2.5 rounded-lg border text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer ${
+                                  isConfirmingDelete
+                                    ? 'bg-[#dc2626] border-[#ef4444] text-white hover:bg-[#b91c1c]'
+                                    : 'border-[#ef4444]/35 text-[#dc8c8c] hover:text-[#fca5a5] hover:bg-[#241616]'
+                                }`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{isConfirmingDelete ? 'Confirm?' : 'Delete'}</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </li>
                     );
                   })}
@@ -1135,7 +1176,10 @@ export function CaseDrawer({
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={handleExportWorldDownload}
+                    onClick={() => {
+                      setConfirmDeleteWorldId(null);
+                      handleExportWorldDownload();
+                    }}
                     className="min-h-[42px] px-2.5 rounded-lg border border-[#302d27] hover:bg-[#24221d] text-xs font-medium text-[#eae6dc] flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1144,6 +1188,7 @@ export function CaseDrawer({
                   <button
                     type="button"
                     onClick={() => {
+                      setConfirmDeleteWorldId(null);
                       setShowMountWorld((v) => !v);
                       setWorldMountFeedback(null);
                     }}

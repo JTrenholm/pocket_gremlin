@@ -263,16 +263,32 @@ export default function App() {
     [handleSelectCartridge]
   );
 
-  const handleRemoveCartridge = useCallback(
+  const handleDeleteCustomCartridge = useCallback(
     (id: string) => {
       const removed = removeCustomCartridge(id);
       if (!removed) return;
       setCartridges(getAllCartridges());
-      if (activeCartridgeId === id) {
-        handleSelectCartridge(CALDERA_BAY_CARTRIDGE.id);
+      if (id === activeCartridgeId) {
+        activeRollSeqRef.current += 1;
+        setActiveCartridgeId(CALDERA_BAY_CARTRIDGE.id);
+        setSavedActiveCartridgeId(CALDERA_BAY_CARTRIDGE.id);
+        setTurnStatus('idle');
+        setIsRewriting(false);
+        setPendingTurn(null);
+        setActiveDiceOverlay(null);
+        setClipboardAction(null);
+        setTurnError(null);
+        setLastCallMeta(null);
+        const loaded = loadCampaign(CALDERA_BAY_CARTRIDGE.id);
+        setCampaign(
+          loaded ? normalizeCampaignState(loaded, CALDERA_BAY_CARTRIDGE) : null
+        );
+        if (!loaded) {
+          setDrawerOpen(false);
+        }
       }
     },
-    [activeCartridgeId, handleSelectCartridge]
+    [activeCartridgeId]
   );
 
   const handleStartCampaign = () => {
@@ -1117,7 +1133,7 @@ export default function App() {
         }}
         onSelectCartridge={handleSelectCartridge}
         onMountCartridgeJson={handleMountCartridgeJson}
-        onRemoveCartridge={handleRemoveCartridge}
+        onDeleteCustomCartridge={handleDeleteCustomCartridge}
         onWashCash={handleWashCash}
         onHeal={handleHeal}
         onUpdateCanonFacts={handleUpdateCanonFacts}

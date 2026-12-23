@@ -54,7 +54,7 @@ export const CALDERA_BAY_CARTRIDGE: WorldCartridge = {
       talk: 10,
     },
   },
-  startingLocation: 'Harbor Line Diner — Back Corner Booth, Lowertown',
+  startingLocation: '4th Street Walkup — Lowertown',
   startingDirty: 180,
   startingClean: 240,
   startingItems: [
@@ -81,11 +81,11 @@ export const CALDERA_BAY_CARTRIDGE: WorldCartridge = {
     },
   ],
   openingProse:
-    'Vinyl squeaks under your elbows in the back booth of the Harbor Line Diner. Across from you, Marlo Vance taps a folded yellow customs slip against the salt shaker.\n\n"Pier 7 impound," he says, keeping his voice under the hum of the milkshake mixer. "Unmarked crates from a busted freighter, clearing to the feds at dawn. Four grand if you pull them before the truck rolls, and my cut is a quarter. You owe Rico eight hundred by sunrise, so spare me the speech."\n\nBefore you can ask about the night clerk, the brass bell over the front door chimes forty feet away. Danny Solis—one of Rico\'s runners—steps up to the takeout counter with his back half-turned, fishing crumpled bills from his jacket while the kitchen swinging door sits ten feet to your right.',
+    "The radiator in your fourth-floor walkup knocks twice and goes quiet. Downstairs on 4th Street, the last spin cycle at the coin laundry winds down to a low whine, leaving the bare ceiling bulb humming over a scratched folding table and the folded strip of notebook paper slipped under your door while you were out. No signature—just a number in red felt-tip and a time before sunrise. Rico Delgado doesn't send reminders twice.\n\nYou press a bent blind down with one knuckle. Rain beads thick on the glass, blurring the sodium lamp across the street where your dented sedan sits against the curb. The block is empty for now, wet brick shining under the eaves, though a dark coupe idled past the corner ten minutes ago without slowing down.\n\nBeside your keys, the cheap clamshell burner wakes up against the laminate—a single green bar, one line from Marlo Vance: *Still short for morning? Dock 7 clears at dawn. Call if you're upright.*",
   openingHook:
-    'Marlo slides the customs slip halfway across the scratched laminate and raises an eyebrow toward the front counter. "You want the paper, or you want the back door?"',
-  startingClockMinutes: 18,
-  startingTension: 'tense',
+    "The phone's green screen dims back to black on the table, leaving only the rain ticking against the window glass.",
+  startingClockMinutes: 1242,
+  startingTension: 'quiet',
   initialNpcs: [
     {
       id: 'npc_marlo_vance',
@@ -95,7 +95,7 @@ export const CALDERA_BAY_CARTRIDGE: WorldCartridge = {
       fears: 'Precinct 4 tracing his burner routing back to his Drydock diner office.',
       leverage: 'Controls the only buyer willing to move serialized marine electronics before sunrise.',
       disposition: 'neutral',
-      lastSeen: 'Harbor Line Diner — Lowertown',
+      lastSeen: 'Lowertown / Burner Phone',
     },
     {
       id: 'npc_rico_delgado',
@@ -167,41 +167,22 @@ export const CALDERA_BAY_CARTRIDGE: WorldCartridge = {
       triggered: false,
     },
   ],
-  initialSceneActors: [
-    {
-      name: 'Marlo Vance',
-      position: 'Seated directly across from you in the back corner booth',
-      doing: 'Resting two fingers on the Pier 7 customs slip and watching your reaction',
-      motive: 'Wants his 25% cut of the Pier 7 haul without getting his own hands dirty',
-    },
-    {
-      name: "Danny Solis (Rico's Runner)",
-      position: 'Standing at the front takeout counter 40 feet away, facing the register',
-      doing: 'Paying for a brown-paper food bag; has not looked toward the back booths yet',
-      motive: "Picking up late-night food for Rico's crew, though he will call Rico immediately if he spots you",
-    },
-    {
-      name: 'Nora (Night-Shift Waitress)',
-      position: 'Behind the service counter 35 feet away',
-      doing: "Ringing up Danny's order beside a fresh glass coffee pot",
-      motive: 'Wants a quiet graveyard shift with zero trouble in her diner',
-    },
-  ],
+  initialSceneActors: [],
   initialLandmarks: [
     {
-      name: 'Back Corner Vinyl Booth',
+      name: 'Apartment Deadbolt & Red-Ink Note',
+      distance: 'Across the room',
+      state: "Locked from inside; Rico Delgado's sunrise reminder folded on the table",
+    },
+    {
+      name: 'Folding Table',
       distance: 'Right in front of you',
-      state: "Two lukewarm mugs, your burner phone, and Marlo's folded Pier 7 slip",
+      state: "Clamshell burner phone with Marlo Vance's text, keys, and your cash",
     },
     {
-      name: 'Kitchen Swinging Door',
-      distance: '10 feet to your right',
-      state: 'Unlocked aluminum door leading past the dish pit to a rear gravel alley',
-    },
-    {
-      name: 'Front Glass Door & Takeout Counter',
-      distance: '40 feet ahead',
-      state: 'Brass bell above the frame; Danny Solis stands at the register with his back half-turned',
+      name: '4th Street Window',
+      distance: 'By the sink',
+      state: 'Overlooks your parked sedan across wet asphalt; street currently clear',
     },
   ],
 };

@@ -4,6 +4,9 @@ import type {
   InventoryItem,
   NpcDisposition,
   NpcRecord,
+  SceneActor,
+  SceneLandmark,
+  SceneTension,
   StatKey,
   WorldCartridge,
   WorldClock,
@@ -32,6 +35,12 @@ const VALID_DISPOSITIONS: ReadonlySet<NpcDisposition> = new Set([
   'neutral',
   'allied',
   'dead',
+]);
+
+const VALID_TENSIONS: ReadonlySet<SceneTension> = new Set([
+  'quiet',
+  'tense',
+  'hot',
 ]);
 
 function hasLocalStorage(): boolean {
@@ -417,31 +426,91 @@ export function validateWorldCartridge(
     });
   }
 
+  // Optional Pass 5A world fields (preserved cleanly when valid)
+  const startingClockMinutes =
+    isFiniteNumber(raw.startingClockMinutes) && raw.startingClockMinutes >= 0
+      ? Math.round(raw.startingClockMinutes)
+      : undefined;
+
+  const startingTension =
+    typeof raw.startingTension === 'string' &&
+    VALID_TENSIONS.has(raw.startingTension as SceneTension)
+      ? (raw.startingTension as SceneTension)
+      : undefined;
+
+  let initialSceneActors: SceneActor[] | undefined;
+  if (Array.isArray(raw.initialSceneActors)) {
+    initialSceneActors = [];
+    for (const entry of raw.initialSceneActors) {
+      if (initialSceneActors.length >= 6) break;
+      if (!isRecord(entry)) continue;
+      if (
+        isNonEmptyString(entry.name) &&
+        isNonEmptyString(entry.position) &&
+        isNonEmptyString(entry.doing) &&
+        isNonEmptyString(entry.motive)
+      ) {
+        initialSceneActors.push({
+          name: entry.name.trim(),
+          position: entry.position.trim(),
+          doing: entry.doing.trim(),
+          motive: entry.motive.trim(),
+        });
+      }
+    }
+  }
+
+  let initialLandmarks: SceneLandmark[] | undefined;
+  if (Array.isArray(raw.initialLandmarks)) {
+    initialLandmarks = [];
+    for (const entry of raw.initialLandmarks) {
+      if (initialLandmarks.length >= 6) break;
+      if (!isRecord(entry)) continue;
+      if (
+        isNonEmptyString(entry.name) &&
+        isNonEmptyString(entry.distance) &&
+        isNonEmptyString(entry.state)
+      ) {
+        initialLandmarks.push({
+          name: entry.name.trim(),
+          distance: entry.distance.trim(),
+          state: entry.state.trim(),
+        });
+      }
+    }
+  }
+
   if (errors.length > 0 || !lexicon || !rules) {
     return { ok: false, errors };
   }
 
+  const cartridge: WorldCartridge = {
+    schemaVersion: 1,
+    id,
+    title,
+    genreTag,
+    version,
+    settingBrief,
+    toneRules,
+    lexicon,
+    rules,
+    startingLocation,
+    startingDirty,
+    startingClean,
+    startingItems,
+    openingProse,
+    openingHook,
+    initialNpcs,
+    initialClocks,
+    ...(startingClockMinutes !== undefined ? { startingClockMinutes } : {}),
+    ...(startingTension !== undefined ? { startingTension } : {}),
+    ...(initialSceneActors !== undefined ? { initialSceneActors } : {}),
+    ...(initialLandmarks !== undefined ? { initialLandmarks } : {}),
+  };
+
   return {
     ok: true,
-    cartridge: {
-      schemaVersion: 1,
-      id,
-      title,
-      genreTag,
-      version,
-      settingBrief,
-      toneRules,
-      lexicon,
-      rules,
-      startingLocation,
-      startingDirty,
-      startingClean,
-      startingItems,
-      openingProse,
-      openingHook,
-      initialNpcs,
-      initialClocks,
-    },
+    cartridge,
   };
 }
 
@@ -564,8 +633,16 @@ export function removeCustomCartridge(id: string): boolean {
   const current = loadCustomCartridges();
   const next = current.filter((c) => c.id !== id);
   if (next.length === current.length) return false;
+  const wasActive = getSavedActiveCartridgeId() === id;
   saveCustomCartridges(next);
-  if (getSavedActiveCartridgeId() === id) {
+  if (hasLocalStorage()) {
+    try {
+      window.localStorage.removeItem(`pocket_gremlin_v1::${id}`);
+    } catch {
+      // Ignore storage removal errors
+    }
+  }
+  if (wasActive) {
     setSavedActiveCartridgeId(CALDERA_BAY_CARTRIDGE.id);
   }
   return true;
