@@ -19,15 +19,15 @@ export interface ProviderSettings {
 
 export const SETTINGS_STORAGE_KEY = 'pocket_gremlin_settings_v1';
 
-const CURRENT_SETTINGS_REV = 4;
+const CURRENT_SETTINGS_REV = 5;
 
 export const DEFAULT_PROVIDER_SETTINGS: ProviderSettings = {
   mode: 'gemini',
   geminiApiKey: '',
-  primaryModel: 'gemini-2.5-flash',
-  refereeModel: 'gemini-2.5-flash-lite',
-  writerModel: 'gemini-2.5-flash',
-  fallbackModels: ['gemini-2.5-flash-lite', 'gemini-2.0-flash'],
+  primaryModel: 'gemini-3.8-flash',
+  refereeModel: 'gemini-3.5-flash-lite',
+  writerModel: 'gemini-3.8-flash',
+  fallbackModels: ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash'],
   enableAutoFallback: true,
   ollamaBaseUrl: 'http://localhost:11434',
   ollamaModel: 'qwen2.5-coder:latest',
@@ -38,14 +38,12 @@ export const DEFAULT_PROVIDER_SETTINGS: ProviderSettings = {
 const VALID_MODES: ReadonlySet<ProviderMode> = new Set(['gemini', 'ollama', 'clipboard']);
 const VALID_FONT_SIZES: ReadonlySet<ReaderFontSize> = new Set(['sm', 'md', 'lg']);
 
-const LEGACY_INVALID_GEMINI_MODELS: ReadonlySet<string> = new Set([
+const RETIRED_GEMINI_MODELS: ReadonlySet<string> = new Set([
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
   'gemini-helium',
   'gemini-4-hydrogen',
-  'gemini-3.8-flash',
-  'gemini-3.7-flash',
-  'gemini-3.6-flash',
-  'gemini-3.5-flash',
-  'gemini-3.5-flash-lite',
   'gemini-1.5-flash',
   'gemini-1.5-pro',
   'gemini-pro',
@@ -69,7 +67,7 @@ export function getCampaignSaveKey(cartridgeId: string): string {
 function isUsableGeminiModel(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   const trimmed = value.trim();
-  return trimmed.length > 0 && !LEGACY_INVALID_GEMINI_MODELS.has(trimmed);
+  return trimmed.length > 0 && !RETIRED_GEMINI_MODELS.has(trimmed);
 }
 
 export function loadProviderSettings(): ProviderSettings {
@@ -149,23 +147,25 @@ export function loadProviderSettings(): ProviderSettings {
           .filter((item) => item.length > 0)
       : [];
 
-    const filteredFallbacks = rawFallbacks.filter((m) => {
-      const invalid = LEGACY_INVALID_GEMINI_MODELS.has(m);
-      if (invalid) migrated = true;
-      return !invalid && m !== writerModel;
-    });
+    const filteredFallbacks = Array.from(
+      new Set(
+        rawFallbacks.filter((m) => {
+          const retired = RETIRED_GEMINI_MODELS.has(m);
+          if (retired) migrated = true;
+          return !retired;
+        })
+      )
+    );
 
-    // Ensure refereeModel is in the fallback cascade for reliability under transient 503s
-    let fallbackModels =
+    const fallbackModels =
       filteredFallbacks.length > 0
-        ? Array.from(new Set([refereeModel, ...filteredFallbacks])).filter((m) => m !== writerModel)
-        : DEFAULT_PROVIDER_SETTINGS.fallbackModels.filter((m) => m !== writerModel);
+        ? filteredFallbacks
+        : [...DEFAULT_PROVIDER_SETTINGS.fallbackModels];
 
-    if (fallbackModels.length === 0) {
-      fallbackModels = [...DEFAULT_PROVIDER_SETTINGS.fallbackModels];
-    }
-
-    if (rawFallbacks.length !== fallbackModels.length) {
+    if (
+      rawFallbacks.length !== fallbackModels.length ||
+      rawFallbacks.some((m, idx) => fallbackModels[idx] !== m)
+    ) {
       migrated = true;
     }
 

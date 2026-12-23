@@ -45,10 +45,12 @@ type ModelStage = 'adjudicator' | 'narrator';
 interface GeminiCallConfig {
   maxOutputTokens?: number;
   responseSchema?: Record<string, unknown>;
-  disableThinkingIfSupported?: boolean;
+  timeoutMs?: number;
 }
 
-const REQUEST_TIMEOUT_MS = 55000;
+const ADJUDICATOR_TIMEOUT_MS = 12000;
+const NARRATOR_TIMEOUT_MS = 22000;
+const OLLAMA_TIMEOUT_MS = 55000;
 const MODEL_DISCOVERY_TIMEOUT_MS = 15000;
 
 export const ADJUDICATION_SCHEMA: Record<string, unknown> = {
@@ -284,6 +286,7 @@ function isFeatureRejection400(status: number, message: string): boolean {
   const lower = message.toLowerCase();
   return (
     lower.includes('thinking') ||
+    lower.includes('budget') ||
     lower.includes('propertyordering') ||
     lower.includes('response_schema') ||
     lower.includes('responseschema') ||
@@ -294,6 +297,7 @@ function isFeatureRejection400(status: number, message: string): boolean {
 function buildGenerationConfig(
   model: string,
   temperature: number,
+  stage: ModelStage,
   config: GeminiCallConfig | undefined,
   featureLevel: 0 | 1 | 2
 ): Record<string, unknown> {
@@ -306,18 +310,22 @@ function buildGenerationConfig(
     genConfig.maxOutputTokens = config.maxOutputTokens;
   }
 
-  // Level 0: full responseSchema (with propertyOrdering) + thinkingConfig on 2.5-flash when requested
+  // Level 0: full responseSchema (with propertyOrdering) + speed-capped thinkingConfig on Flash models
   // Level 1: strip thinkingConfig and propertyOrdering
   // Level 2: strip responseSchema entirely (keep responseMimeType: 'application/json')
   if (featureLevel === 0) {
     if (config?.responseSchema) {
       genConfig.responseSchema = config.responseSchema;
     }
-    if (
-      config?.disableThinkingIfSupported === true &&
-      model.toLowerCase().includes('2.5-flash')
-    ) {
-      genConfig.thinkingConfig = { thinkingBudget: 0 };
+    const lowerModel = model.toLowerCase();
+    if (lowerModel.includes('flash')) {
+      const budget =
+        stage === 'adjudicator'
+          ? 0
+          : lowerModel.includes('lite')
+            ? 0
+            : 512;
+      genConfig.thinkingConfig = { thinkingBudget: budget };
     }
   } else if (featureLevel === 1) {
     if (config?.responseSchema) {
@@ -331,7 +339,7 @@ function buildGenerationConfig(
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
-  timeoutMs = REQUEST_TIMEOUT_MS
+  timeoutMs = OLLAMA_TIMEOUT_MS
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -366,7 +374,9 @@ function sortDiscoveredGeminiModels(models: string[]): string[] {
     const lower = m.toLowerCase();
     let s = 0;
     if (lower.includes('flash')) s += 100;
-    if (lower.includes('2.5')) s += 30;
+    if (lower.includes('3.8')) s += 50;
+    else if (lower.includes('3.5')) s += 40;
+    else if (lower.includes('2.5')) s += 30;
     else if (lower.includes('2.0')) s += 20;
     if (lower.includes('lite')) s -= 5;
     if (lower.includes('preview') || lower.includes('exp')) s -= 10;
@@ -448,23 +458,18 @@ function buildGeminiModelCascade(
   settings: ProviderSettings,
   stage: ModelStage = 'narrator'
 ): string[] {
-  const writer = (settings.writerModel || settings.primaryModel).trim();
-  const referee = (settings.refereeModel || settings.primaryModel).trim();
+  const writer = (settings.writerModel || settings.primaryModel || '').trim();
+  const referee = (settings.refereeModel || settings.primaryModel || '').trim();
+  const primary = stage === 'adjudicator' ? referee : writer;
 
-  const rawList =
-    stage === 'adjudicator'
-      ? [
-          referee,
-          ...(settings.enableAutoFallback ? [writer, ...settings.fallbackModels] : []),
-        ]
-      : [
-          writer,
-          ...(settings.enableAutoFallback ? [...settings.fallbackModels, referee] : []),
-        ];
+  const rawList = settings.enableAutoFallback
+    ? [primary, ...settings.fallbackModels, settings.refereeModel, settings.writerModel]
+    : [primary];
 
   const seen = new Set<string>();
   const unique: string[] = [];
   for (const model of rawList) {
+    if (typeof model !== 'string') continue;
     const cleaned = model.trim();
     if (!cleaned || seen.has(cleaned)) continue;
     seen.add(cleaned);
@@ -503,6 +508,10 @@ export async function callModelJson(
       return { ok: false, error: 'No Gemini model configured.' };
     }
 
+    const timeoutMs =
+      geminiConfig?.timeoutMs ??
+      (stage === 'adjudicator' ? ADJUDICATOR_TIMEOUT_MS : NARRATOR_TIMEOUT_MS);
+
     const attemptTrace: string[] = [];
     const featureLevels: Array<0 | 1 | 2> = [0, 1, 2];
 
@@ -515,6 +524,7 @@ export async function callModelJson(
         const generationConfig = buildGenerationConfig(
           model,
           temperature,
+          stage,
           geminiConfig,
           featureLevel
         );
@@ -531,7 +541,7 @@ export async function callModelJson(
                 generationConfig,
               }),
             },
-            REQUEST_TIMEOUT_MS
+            timeoutMs
           );
 
           const data = (await response.json().catch(() => null)) as unknown;
@@ -587,7 +597,7 @@ export async function callModelJson(
         } catch (err) {
           const reason =
             err instanceof Error && err.name === 'AbortError'
-              ? `Request timed out (${Math.round(REQUEST_TIMEOUT_MS / 1000)}s)`
+              ? `Request timed out (${Math.round(timeoutMs / 1000)}s)`
               : err instanceof Error
                 ? err.message
                 : 'Network error';
@@ -692,7 +702,7 @@ export async function runAdjudicator(
   const adjConfig: GeminiCallConfig = {
     maxOutputTokens: 1024,
     responseSchema: ADJUDICATION_SCHEMA,
-    disableThinkingIfSupported: true,
+    timeoutMs: ADJUDICATOR_TIMEOUT_MS,
   };
 
   const firstCall = await callModelJson(
@@ -789,7 +799,7 @@ export async function runNarrator(
   const narratorConfig: GeminiCallConfig = {
     maxOutputTokens: 4096,
     responseSchema: NARRATOR_SCHEMA,
-    disableThinkingIfSupported: false,
+    timeoutMs: NARRATOR_TIMEOUT_MS,
   };
 
   const firstCall = await callModelJson(
