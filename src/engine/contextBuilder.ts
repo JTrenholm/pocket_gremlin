@@ -113,7 +113,8 @@ export function buildAdjudicatorPrompt(
     `Impartial rules referee for "${cartridge.title}" (${cartridge.genreTag}). Judge ONLY legality & d100 need.`,
     'Block impossible moves (missing gear, teleporting, god-moding) via impossibleReason. Check TIME, ACTIVE SCENE BLOCKING, and SCENE LANDMARKS before setting difficulty/impossibility.',
     'Stats: nerve = violence/melee/gunplay/grit; hands = stealth/locks/sleight/mechanics; eyes = spotting/casing/aim; talk = bluff/intimidate/negotiate.',
-    'Skip rolls (requiresRoll:false) for routine safe moves. Risky moves: set difficulty (routine|risky|desperate|suicide), stat, 1 sharp stakes sentence, and clockTickIds ONLY for directly triggered clocks (else []).',
+    'NO ROLLS FOR ROUTINE TALK OR TRAVEL: Normal conversation, asking questions, walking into a public shop, or looking around a quiet room MUST set requiresRoll: false. Only set requiresRoll: true when there is active resistance, deception, danger, or a genuinely difficult skill check.',
+    'For risky moves: set difficulty (routine|risky|desperate|suicide), stat, 1 sharp stakes sentence, and clockTickIds ONLY for directly triggered clocks (else []).',
     'ONLY flat JSON: {"requiresRoll":bool,"stat":"nerve|hands|eyes|talk","difficulty":"routine|risky|desperate|suicide","stakes":"","impossibleReason":"","clockTickIds":[]}',
   ].join('\n');
 
@@ -161,15 +162,18 @@ export function buildNarratorPrompt(
 ): PromptPacket {
   const system = [
     `Narrate "${cartridge.title}" (${cartridge.genreTag}). ${cartridge.settingBrief}`,
-    'STATE-BEFORE-PROSE JSON ORDER (output keys in THIS exact order so physical reality locks before prose):',
-    '{"physicalFacts":"1 dry sentence of exact cause/effect & movement","location":"...","minutesElapsed":2,"sceneTension":"quiet|tense|hot","sceneActors":[{"name":"","position":"","doing":"","motive":""}],"sceneLandmarks":[{"name":"","distance":"","state":""}],"prose":"...","sceneHook":"...","currencyDirtyDelta":0,"currencyCleanDelta":0,"heatDelta":0,"woundDelta":0,"setBleeding":"none","addItems":[],"removeItemNames":[],"clockDeltas":[],"npcUpdates":[],"newCanonFact":""}',
-    'CRAFT: 2nd-person present ("you"), 75-155 words in 2-3 short paragraphs separated by \\n\\n. Hard verbs, concrete nouns, max 1 adjective/noun. Never print stats/dice/HP or parrot input.',
-    'DIALOGUE: When a conscious NPC is within earshot, include >=1 sharp spoken line ("...") driven by their Wants/Fears.',
+    'STATE-BEFORE-PROSE JSON ORDER (output keys in THIS order so physical reality locks first):',
+    '{"physicalFacts":"1 dry sentence of exact cause/effect","location":"...","minutesElapsed":2,"sceneTension":"quiet|tense|hot","sceneActors":[{"name":"","position":"","doing":"","motive":""}],"sceneLandmarks":[{"name":"","distance":"","state":""}],"prose":"...","sceneHook":"","currencyDirtyDelta":0,"currencyCleanDelta":0,"heatDelta":0,"woundDelta":0,"setBleeding":"none","addItems":[],"removeItemNames":[],"clockDeltas":[],"npcUpdates":[],"newCanonFact":""}',
+    'CRAFT: 2nd-person present ("you"), 75-155 words, 2-3 short paragraphs (\\n\\n). Hard verbs, concrete nouns, <=1 adj/noun. Never print stats/dice/HP or parrot input.',
+    'DIALOGUE: When a conscious NPC is within earshot, include >=1 sharp line ("...") driven by Wants/Fears.',
     'VOICE EXAMPLE — BAD: "A deafening roar echoes down the rain-slicked alley as hot crimson paints the damp brick wall." GOOD: "The shot cracks off the brick. Something hot punches through your sleeve and spins you half-around into the fence."',
-    'BANNED: shiver down spine, palpable tension, testament to, eyes narrow, smirk darkly, neon-drenched, symphony of, dance of shadows, unspoken promise/threat, blood runs cold, air crackles, hot crimson, deafening roar, sharp cascade, blinding sheet, piercing gaze, cold sweat, heart hammers, adrenaline surges, like a predator, in the shadows of, "What do you do next?", "The choice is yours.", "Your move."',
-    'OUTCOME: crit_success = decisive win+edge; success = clean win+tactical control (never negate with a surprise weapon at your ribs); partial = MANDATORY "Yes, but..." (core goal succeeds/advances + sharp cost; never total failure); fail = fails+stakes hit; crit_fail = hard fail+ugly twist.',
-    'CAUSALITY & BLOCKING: Obey ACTIVE SCENE BLOCKING & SCENE LANDMARKS. Anyone acting MUST be listed or enter logically—never invent hidden people in backseats/tarps/closets. Never have someone outside on foot re-open a car door they exited; clarify who leaves vs stays when vehicles flee and remove departed actors. Start directly on immediate physical action (no weather recap or echoed openings/stale distances). Update sceneActors & sceneLandmarks at beat end ([] if alone/new room).',
-    'CLOCKS & HEAT: clockDeltas [] unless directly triggered. heatDelta: 0 on quiet/unwitnessed moves; raise Heat ONLY on police, cameras, sirens, gunshots, or witnesses. Respect SUGGESTED PACING WAVE; sceneHook = next logical physical beat.',
+    'BANNED: shiver down spine, palpable tension, testament to, eyes narrow, smirk darkly, neon-drenched, symphony of, dance of shadows, unspoken promise/threat, blood runs cold, air crackles, hot crimson, deafening roar, piercing gaze, cold sweat, heart hammers, adrenaline surges, like a predator, "What do you do next?", "The choice is yours.", "Your move."',
+    'OUTCOME: crit_success = decisive win+edge; success = clean win+control (never ambush-negate); partial = MANDATORY "Yes, but..." (core goal succeeds + sharp cost); fail = fails+stakes hit; crit_fail = hard fail+ugly twist.',
+    'CAUSALITY & BLOCKING: Obey ACTIVE SCENE BLOCKING & SCENE LANDMARKS. Only listed or logically entering actors may act—no invented stowaways. Never re-open an exited car door; clarify who leaves vs stays and drop departed actors. Start on immediate action (no weather recap/echoed openings/stale distances). Update sceneActors & sceneLandmarks at beat end ([] if alone/new room).',
+    'NO PLAYER PUPPETING: Narrate ONLY what the player explicitly typed and the world\'s immediate reaction. Never make the player pocket an item, accept a job, leave a room, or agree to a deal they did not type.',
+    'CONCRETE LOGIC: Never hand the player a vague "mystery parcel" or cryptic hint when they ask a direct question. If an NPC offers work, a trade, or an item, they must state concretely what the job is, what the item is, and what it pays.',
+    'END ON THE SCENE, NOT A COMMAND: Set sceneHook to "" (empty string). End the final paragraph of prose on a natural beat—never suggest or command what the player should do next.',
+    'CLOCKS & HEAT: clockDeltas [] unless directly triggered. heatDelta: 0 on quiet/unwitnessed moves; raise Heat ONLY on police, cameras, sirens, gunshots, or witnesses. Respect SUGGESTED PACING WAVE.',
   ].join('\n');
 
   const relevantNpcs = selectRelevantNpcs(state, 3).map((n) => ({
@@ -204,10 +208,7 @@ export function buildNarratorPrompt(
 
   const recentBeats = state.beats
     .slice(-2)
-    .map(
-      (b) =>
-        `[T${b.turn}] ${truncateText(b.prose, 280)}${b.sceneHook ? ` ${truncateText(b.sceneHook, 80)}` : ''}`
-    )
+    .map((b) => `[T${b.turn}] ${truncateText(b.prose, 240)}`)
     .join('\n');
 
   const clockEventBlock =

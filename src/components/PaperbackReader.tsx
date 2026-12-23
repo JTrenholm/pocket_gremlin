@@ -509,20 +509,6 @@ export function PaperbackReader({
                   })}
                 </div>
 
-                {/* Closing Scene Hook on Latest Beat Only */}
-                {isLatest && beat.sceneHook.trim().length > 0 && (
-                  <p
-                    className={`border-l-[1.5px] pl-3.5 pt-0.5 mt-4 italic leading-[1.72] ${
-                      beat.tension === 'quiet'
-                        ? 'border-[#8c8579]/35 text-[#cbc3b5]'
-                        : 'border-[#d97706]/55 text-[#dfd6c3]'
-                    } ${readerFontSize === 'lg' ? 'text-[17px]' : readerFontSize === 'sm' ? 'text-[14.5px]' : 'text-[15.5px]'}`}
-                    style={BOOK_SERIF_STYLE}
-                  >
-                    {beat.sceneHook}
-                  </p>
-                )}
-
                 {/* Whisper-Quiet Tap-to-Expand Margin Footnote */}
                 {hasFootnote && footnoteSummary && (
                   <div className="pt-0.5 space-y-2">
